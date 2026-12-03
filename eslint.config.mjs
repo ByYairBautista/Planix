@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Proyecto nativo generado por Capacitor y salida del plugin local.
+    "android/**",
+    "plugins/**/dist/**",
   ]),
 ]);
 

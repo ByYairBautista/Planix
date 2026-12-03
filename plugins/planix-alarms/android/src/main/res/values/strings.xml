@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="planix_alarm_default_name">Alarma</string>
+  <string name="planix_alarm_snooze">Posponer %1$d min</string>
+  <string name="planix_alarm_dismiss">Detener</string>
+  <string name="planix_alarm_status">ALARMA</string>
+  <string name="planix_alarm_channel">Alarmas</string>
+</resources>

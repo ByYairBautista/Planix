@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/planix_alarm_bg"
+  android:gravity="center_horizontal"
+  android:orientation="vertical"
+  android:padding="28dp">
+
+  <TextView
+    android:id="@+id/alarm_status"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="56dp"
+    android:letterSpacing="0.18"
+    android:text="@string/planix_alarm_status"
+    android:textColor="@color/planix_alarm_accent"
+    android:textSize="14sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/alarm_time"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:fontFamily="sans-serif-light"
+    android:text="07:00:00"
+    android:textColor="@color/planix_alarm_text"
+    android:textSize="72sp" />
+
+  <TextView
+    android:id="@+id/alarm_date"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:textColor="@color/planix_alarm_accent"
+    android:textSize="16sp" />
+
+  <TextView
+    android:id="@+id/alarm_name"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="28dp"
+    android:gravity="center"
+    android:maxLines="2"
+    android:textColor="@color/planix_alarm_text"
+    android:textSize="28sp"
+    android:textStyle="bold" />
+
+  <Space
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+
+  <Button
+    android:id="@+id/alarm_snooze"
+    android:layout_width="match_parent"
+    android:layout_height="58dp"
+    android:background="@drawable/planix_btn_snooze"
+    android:fontFamily="sans-serif-medium"
+    android:stateListAnimator="@null"
+    android:textAllCaps="false"
+    android:textColor="#121A2C"
+    android:textSize="16sp"
+    android:textStyle="bold" />
+
+  <Button
+    android:id="@+id/alarm_dismiss"
+    android:layout_width="match_parent"
+    android:layout_height="58dp"
+    android:layout_marginTop="12dp"
+    android:background="@drawable/planix_btn_dismiss"
+    android:fontFamily="sans-serif-medium"
+    android:stateListAnimator="@null"
+    android:text="@string/planix_alarm_dismiss"
+    android:textAllCaps="false"
+    android:textColor="@color/planix_alarm_text"
+    android:textSize="16sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="20dp"
+    android:gravity="center"
+    android:text="Planix"
+    android:textColor="@color/planix_alarm_accent"
+    android:textSize="12sp" />
+
+</LinearLayout>

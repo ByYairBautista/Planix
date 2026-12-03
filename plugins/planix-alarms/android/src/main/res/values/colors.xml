@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="planix_alarm_bg_start">#0F172A</color>
+  <color name="planix_alarm_bg_end">#2E3A59</color>
+  <color name="planix_alarm_accent">#B6C7D6</color>
+  <color name="planix_alarm_alert">#F27D90</color>
+  <color name="planix_alarm_text">#FFFFFF</color>
+</resources>

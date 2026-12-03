@@ -5,7 +5,13 @@ const owner = process.env.GITHUB_REPOSITORY?.split("/")[0];
 
 const isGitHubActions = process.env.GITHUB_ACTIONS === "true";
 const isUserPage = repo === `${owner}.github.io`;
-const basePath = isGitHubActions && repo && !isUserPage ? `/${repo}` : "";
+// El build para Capacitor se sirve desde https://localhost (raíz), sin subruta.
+const isCapacitor = process.env.CAPACITOR_BUILD === "1";
+const basePath = isCapacitor
+  ? ""
+  : isGitHubActions && repo && !isUserPage
+    ? `/${repo}`
+    : "";
 
 const nextConfig: NextConfig = {
   output: "export",
