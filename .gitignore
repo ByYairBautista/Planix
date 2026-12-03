@@ -24,6 +24,22 @@
 .DS_Store
 *.pem
 
+# IDE
+.idea/
+
+# local design references / screenshots
+/Claude outputs/
+
+# Android / Capacitor generated output
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/.idea/
+/plugins/**/android/build/
+/plugins/**/android/.gradle/
+/plugins/**/android/.idea/
+
 # debug
 npm-debug.log*
 yarn-debug.log*
