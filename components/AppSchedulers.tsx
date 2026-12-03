@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PlanixAlarms } from "@planix/alarms";
 import { useApp } from "@/lib/providers";
 import { nextReminderOccurrence, nowIso } from "@/lib/date-utils";
 import { playAlarmSound, stopAllSounds } from "@/lib/sounds";
+import { isNativeAlarmSupported } from "@/lib/native-alarms";
 import { notifyToast } from "@/components/Toast";
-import { Button } from "@/components/ui";
 import type { Alarm, Reminder } from "@/lib/types";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -79,6 +80,9 @@ export default function AppSchedulers() {
         second: "2-digit",
       }));
 
+      // En Android las alarmas las dispara AlarmManager y se muestran en la
+      // activity nativa a pantalla completa; no usar el overlay de HTML.
+      if (isNativeAlarmSupported()) return;
       if (activeAlarmRef.current) return;
       for (const alarm of db.alarms) {
         if (!alarm.active) continue;
@@ -192,6 +196,18 @@ export default function AppSchedulers() {
     return () => window.clearInterval(interval);
   }, [activeAlarm]);
 
+  // Si una alarma nativa empieza a sonar, detener cualquier sonido del overlay web.
+  useEffect(() => {
+    if (!isNativeAlarmSupported()) return;
+    const subscription = PlanixAlarms.addListener("alarmTriggered", () => {
+      stopAllSounds();
+      if ("vibrate" in navigator) navigator.vibrate(0);
+    });
+    return () => {
+      void subscription.then((listener) => listener.remove());
+    };
+  }, []);
+
   const dismissAlarm = () => {
     stopAllSounds();
     if ("vibrate" in navigator) navigator.vibrate(0);
@@ -214,20 +230,22 @@ export default function AppSchedulers() {
   };
 
   return activeAlarm ? (
-    <div className="fixed inset-0 z-[100] bg-black/[0.85] flex flex-col items-center justify-center p-6 text-white fade-in">
-      <div className="max-w-md w-full">
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-3 h-3 rounded-full bg-[var(--color-alert)] pulse-dot" />
-          <span className="text-sm font-medium text-white/70 uppercase tracking-wider">Alarma activada</span>
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 fade-in" style={{ background: "#1a2a36", color: "#F0E9DE" }} role="alertdialog" aria-label="Alarma activada">
+      <div className="max-w-md w-full text-center">
+        <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full border border-[rgba(240,233,222,0.14)]">
+          <span className="pulse-dot" style={{ background: "#D6A078", width: 7, height: 7 }} />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[rgba(240,233,222,0.7)]">Alarma activada</span>
         </div>
-        <h2 className="text-5xl font-bold mt-2 mb-2">{activeAlarm.name}</h2>
-        <div className="text-4xl font-mono font-bold mb-6">{currentTime}</div>
-        <p className="text-white/70 mb-8">Es hora de atender tu compromiso.</p>
-        <div className="flex gap-3">
-          <Button variant="ghost" onClick={dismissAlarm} className="flex-1">Detener</Button>
-          <Button variant="primary" onClick={snoozeAlarm} className="flex-1">
+        <div className="font-display tabular text-[88px] sm:text-[112px] leading-none font-[350] tracking-[-0.04em] mt-10">{currentTime}</div>
+        <h2 className="font-display italic text-[28px] sm:text-[32px] font-[400] mt-6" style={{ color: "#D6A078" }}>{activeAlarm.name}</h2>
+        <p className="text-[rgba(240,233,222,0.62)] mt-3 mb-12">Es hora de atender tu compromiso.</p>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button type="button" onClick={dismissAlarm} className="btn btn-lg flex-1" style={{ background: "#F0E9DE", color: "#243746" }}>
+            Detener
+          </button>
+          <button type="button" onClick={snoozeAlarm} className="btn btn-lg flex-1 border" style={{ borderColor: "rgba(240,233,222,0.22)", color: "#F0E9DE" }}>
             Posponer {activeAlarm.snoozeInterval} min
-          </Button>
+          </button>
         </div>
       </div>
     </div>

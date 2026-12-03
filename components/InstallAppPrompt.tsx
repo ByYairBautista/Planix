@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { Button, Card } from "@/components/ui";
+import { Button, Icon } from "@/components/ui";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -94,28 +94,34 @@ export default function InstallAppPrompt() {
   };
 
   return (
-    <Card className="p-6">
-      <h2 className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-2">
-        Instalar aplicación
-      </h2>
-      <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-        Añade Planix a tu dispositivo para abrirla como una aplicación.
-      </p>
-      <Button onClick={handleInstall} className="w-full">
+    <div className="card p-5 sm:p-6">
+      <div className="flex items-start gap-4">
+        <span className="brand-mark w-11 h-11 rounded-[12px] text-[22px]">P</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-semibold text-[var(--color-text)]">
+            Instalar aplicación
+          </h2>
+          <p className="text-[13px] text-[var(--color-text-secondary)] mt-0.5">
+            Añade Planix a tu dispositivo para abrirla como una aplicación.
+          </p>
+        </div>
+      </div>
+      <Button onClick={handleInstall} variant={installed ? "ghost" : "primary"} className="w-full mt-5">
+        <Icon name={installed ? "check" : "device"} size={16} />
         {installed ? "Planix ya está instalada" : "Instalar Planix"}
       </Button>
       {error && (
-        <p role="status" className="mt-3 text-sm text-[var(--color-alert)]">
+        <p role="status" className="mt-3 text-sm text-[var(--color-alert-ink)]">
           {error}
         </p>
       )}
       {!installed && showInstructions && (
-        <p role="status" className="mt-3 text-sm text-[var(--color-text-secondary)]">
+        <p role="status" className="mt-3 text-[13px] text-[var(--color-text-secondary)] rounded-[10px] bg-[var(--color-surface-muted)] px-3.5 py-3">
           {isIos
             ? 'En Safari, toca Compartir y luego "Añadir a pantalla de inicio".'
             : 'Abre el menú del navegador y selecciona "Instalar aplicación" o "Añadir a pantalla principal".'}
         </p>
       )}
-    </Card>
+    </div>
   );
 }

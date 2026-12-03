@@ -37,7 +37,7 @@ export function ToastContainer() {
   }, [toasts, add, remove]);
 
   return (
-    <div className="fixed bottom-24 right-6 md:bottom-6 z-[100] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed right-4 left-4 sm:left-auto md:right-6 z-[100] flex flex-col items-stretch sm:items-end gap-2 pointer-events-none bottom-[calc(var(--nav-h)+16px+env(safe-area-inset-bottom))] md:bottom-6">
       {toasts.map((t) => (<div key={t.id} className="pointer-events-auto"><ToastItem message={t.message} type={t.type} onClose={() => remove(t.id)} /></div>))}
     </div>
   );

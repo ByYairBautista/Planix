@@ -1,99 +1,119 @@
 "use client";
 
+import { useMemo, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/lib/providers";
-import { Avatar } from "@/components/ui";
+import { Avatar, Icon, type IconName } from "@/components/ui";
 
-const NAV = [
-  { key: "/dashboard", label: "Inicio", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1" },
-  { key: "/tasks", label: "Tareas", icon: "M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" },
-  { key: "/reminders", label: "Recordatorios", icon: "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" },
-  { key: "/alarms", label: "Alarmas", icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
-  { key: "/calendar", label: "Calendario", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2" },
-  { key: "/stats", label: "Estadísticas", icon: "M18 20V14a2 2 0 00-2-2 2 2 0 00-2 2v6a2 2 0 002 2zm-6-10V8a2 2 0 00-2-2 2 2 0 00-2 2v6a2 2 0 002 2zM2 20v-8a2 2 0 012-2h3a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2z" },
+const subscribeNoop = () => () => {};
+
+type NavEntry = { key: string; label: string; icon: IconName; count?: "tasks" | "reminders" };
+
+const NAV_MAIN: NavEntry[] = [
+  { key: "/dashboard", label: "Inicio", icon: "home" },
+  { key: "/tasks", label: "Tareas", icon: "tasks", count: "tasks" },
+  { key: "/calendar", label: "Calendario", icon: "calendar" },
+];
+const NAV_TIME: NavEntry[] = [
+  { key: "/reminders", label: "Recordatorios", icon: "bell", count: "reminders" },
+  { key: "/alarms", label: "Alarmas", icon: "alarm" },
+];
+const NAV_MORE: NavEntry[] = [
+  { key: "/stats", label: "Estadísticas", icon: "stats" },
+  { key: "/search", label: "Buscar", icon: "search" },
 ];
 
 export default function Sidebar({ className = "" }: { className?: string }) {
-  const { user, theme, setTheme } = useApp();
+  const { db, user, theme, setTheme, ready } = useApp();
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const pathname = usePathname();
   const router = useRouter();
 
-  return (
-    <aside
-      className={[
-        "fixed inset-y-0 left-0 z-40 hidden w-[268px] md:flex flex-col glass-panel border-y-0 border-l-0",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      aria-label="Barra lateral"
-    >
-      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-        <div className="w-10 h-10 rounded-2xl gradient-accent border border-white/40 flex items-center justify-center text-white font-extrabold text-lg shadow-[0_8px_20px_-6px_rgba(46,58,89,.65)] shrink-0 backdrop-blur-md">
-          P
-        </div>
-        <div className="leading-tight min-w-0">
-          <p className="font-extrabold tracking-tight text-[17px]">Planix</p>
-          <p className="text-[11px] text-[var(--color-text-secondary)]">Tu vida, en orden</p>
-        </div>
-        <button
-          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-          className="ml-auto w-9 h-9 rounded-xl bg-[var(--color-divider)] flex items-center justify-center text-[15px] shrink-0"
-          aria-label="Cambiar tema"
-        >
-          {theme === "light" ? "🌙" : "☀️"}
-        </button>
-      </div>
+  // Los contadores se muestran tras cargar los datos locales para evitar diferencias de hidratación.
+  const showCounts = hydrated && ready;
+  const counts = useMemo(() => ({
+    tasks: showCounts ? db.tasks.filter((t) => t.userId === user.id && !t.completed).length : 0,
+    reminders: showCounts ? db.reminders.filter((r) => r.userId === user.id && !r.attended).length : 0,
+  }), [db, user.id, showCounts]);
 
-      <p className="px-6 pt-2 pb-2 text-[10px] font-bold tracking-[0.16em] uppercase text-[var(--color-text-muted)]">Menú</p>
-      <nav className="flex-1 px-3 py-1 space-y-1 overflow-y-auto scrollbar-hide" aria-label="Navegación principal">
-        {NAV.map((item) => {
-          const isActive = pathname === item.key;
+  const isActive = (key: string) => pathname === key || pathname === `${key}/` || (key === "/tasks" && pathname.startsWith("/tasks"));
+
+  const renderGroup = (title: string, items: NavEntry[]) => (
+    <div className="mb-6">
+      <p className="px-3 mb-2 text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[var(--color-text-muted)]">{title}</p>
+      <div className="space-y-0.5">
+        {items.map((item) => {
+          const active = isActive(item.key);
+          const count = item.count ? counts[item.count] : 0;
           return (
             <button
               key={item.key}
               onClick={() => router.push(item.key)}
-              className={[
-                "group w-full flex items-center gap-3 px-3.5 py-[11px] rounded-[14px] text-sm font-semibold transition-all duration-200",
-                isActive
-                  ? "nav-active"
-                  : "text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              aria-pressed={isActive}
+              className="nav-item"
+              aria-current={active ? "page" : undefined}
             >
-              <span className={[
-                "w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors",
-                isActive ? "bg-white/20 text-white" : "bg-[var(--color-divider)] text-[var(--color-text-secondary)] group-hover:text-[var(--color-accent)]",
-              ].filter(Boolean).join(" ")}>
-                <svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={item.icon} /></svg>
-              </span>
+              <Icon name={item.icon} size={18} className={active ? "text-[var(--color-text)]" : ""} />
               {item.label}
-              {isActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-white" />}
+              {count > 0 && <span className="nav-count">{count}</span>}
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+
+  return (
+    <aside
+      className={[
+        "fixed inset-y-0 left-0 z-40 hidden w-[264px] md:flex flex-col bg-[var(--color-sidebar)] border-r border-[var(--color-border)]",
+        className,
+      ].filter(Boolean).join(" ")}
+      aria-label="Barra lateral"
+    >
+      <div className="flex items-center gap-3 px-6 pt-7 pb-8">
+        <span className="brand-mark w-9 h-9 rounded-[10px] text-[19px]">P</span>
+        <div className="leading-tight min-w-0">
+          <p className="font-display text-[20px] font-[500] tracking-[-0.02em]">Planix</p>
+          <p className="text-[11px] text-[var(--color-text-muted)] tracking-[0.02em]">Tu vida, en orden</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 px-3 overflow-y-auto scrollbar-hide" aria-label="Navegación principal">
+        <div className="px-0 mb-6">
+          <button
+            onClick={() => router.push("/tasks/nueva")}
+            className="btn btn-primary w-full justify-start px-3.5"
+          >
+            <Icon name="plus" size={16} strokeWidth={2} /> Nueva tarea
+          </button>
+        </div>
+        {renderGroup("Organizar", NAV_MAIN)}
+        {renderGroup("Tiempo", NAV_TIME)}
+        {renderGroup("Más", NAV_MORE)}
       </nav>
 
-      <div className="p-3">
-        <button
-          onClick={() => router.push("/tasks/nueva")}
-          className="btn btn-primary w-full mb-3"
-        >
-          <span className="text-lg leading-none">+</span> Nueva tarea
-        </button>
-        <button
-          onClick={() => router.push("/settings")}
-          className="w-full flex items-center gap-3 p-3 rounded-2xl hover:bg-[var(--color-surface-hover)] transition-colors text-left"
-        >
-          <Avatar src={user.avatar || undefined} size="w-10 h-10" fallback={user.name.charAt(0).toUpperCase()} />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold truncate">{user.name}</span>
-            <span className="block text-[11px] text-[var(--color-text-secondary)] truncate">{user.email || "planix.app"}</span>
-          </span>
-          <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" className="text-[var(--color-text-muted)] shrink-0"><path d="M9 5l7 7-7 7" /></svg>
-        </button>
+      <div className="px-3 pb-4 pt-3 border-t border-[var(--color-border)]">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => router.push("/settings")}
+            className={["flex-1 min-w-0 flex items-center gap-3 p-2 rounded-xl transition-colors text-left", isActive("/settings") ? "bg-[var(--color-surface)] border border-[var(--color-border)]" : "hover:bg-[rgba(36,55,70,0.04)] border border-transparent"].join(" ")}
+            aria-current={isActive("/settings") ? "page" : undefined}
+          >
+            <Avatar src={user.avatar || undefined} size="w-9 h-9 text-[15px]" fallback={user.name.charAt(0).toUpperCase()} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold truncate">{user.name}</span>
+              <span className="block text-[11px] text-[var(--color-text-muted)] truncate">{user.email || "planix.app"}</span>
+            </span>
+          </button>
+          <button
+            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            className="icon-btn"
+            aria-label={theme === "light" ? "Activar modo oscuro" : "Activar modo claro"}
+            title={theme === "light" ? "Modo oscuro" : "Modo claro"}
+          >
+            <Icon name={theme === "light" ? "moon" : "sun"} size={17} />
+          </button>
+        </div>
       </div>
     </aside>
   );
