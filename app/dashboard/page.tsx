@@ -5,16 +5,9 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/providers";
 import { toggleTaskCompletion } from "@/lib/storage";
 import { isPastDue, formatRelative, formatTaskTime, datePart, todayStr, LOCALE } from "@/lib/date-utils";
-import { Card, Button, Badge, StatBadge } from "@/components/ui";
+import { Button, Badge, Icon, ICONS, IconButton, Notice, PRIORITY_META, PriorityBadge, CategoryTag, ProgressRing, SectionHeader, StatStrip, TaskCheck } from "@/components/ui";
 import FAB from "@/components/FAB";
 import EmptyState from "@/components/EmptyState";
-
-const PRIORITY_DOT: Record<string, string> = {
-  urgente: "bg-[var(--color-alert)]",
-  alta: "bg-[#ef4444]",
-  media: "bg-[var(--color-warning)]",
-  baja: "bg-[var(--color-text-muted)]",
-};
 
 function capitalize(s: string) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -91,188 +84,187 @@ export default function Dashboard() {
   const handleEditTask = (id: string) =>
     router.push(`/tasks/editar?id=${encodeURIComponent(id)}`);
 
-  return (
-    <div className="w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 py-2 sm:py-6 fade-in">
-      {/* ——— Hero ——— */}
-      <section className="relative overflow-hidden rounded-[28px] p-6 sm:p-8 lg:p-10 mb-5 sm:mb-6 shadow-[var(--color-shadow-lg)]"
-        style={{ background: "linear-gradient(135deg, #2e3a59 0%, #24304a 52%, #7fa0be 100%)" }}>
-        <div className="absolute -top-28 -right-20 w-80 h-80 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(185,255,245,.40) 0%, transparent 68%)" }} />
-        <div className="absolute -bottom-32 -left-20 w-80 h-80 rounded-full pointer-events-none" style={{ background: "radial-gradient(circle, rgba(182,199,214,.35) 0%, transparent 68%)" }} />
-        <div className="absolute inset-0 opacity-[0.12] pointer-events-none"
-          style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)", backgroundSize: "44px 44px", maskImage: "radial-gradient(70% 90% at 30% 20%, black, transparent)" }} />
+  const firstName = user.name.split(" ")[0];
+  const statusLine = `Tienes ${pending.length} pendiente${pending.length === 1 ? "" : "s"} y ${overdue.length} atrasada${overdue.length === 1 ? "" : "s"}`;
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+  return (
+    <div className="page-wrap max-w-[1120px] fade-in">
+      {/* ——— Encabezado editorial ——— */}
+      <section className="card-hero px-6 py-7 sm:px-9 sm:py-9 lg:px-11 lg:py-10 mb-5 sm:mb-6">
+        <svg className="absolute -right-24 -top-24 w-[380px] h-[380px] pointer-events-none opacity-[0.18]" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+          <circle cx="100" cy="100" r="60" stroke="#D6A078" strokeWidth="0.6" />
+          <circle cx="100" cy="100" r="78" stroke="#F0E9DE" strokeWidth="0.4" />
+          <circle cx="100" cy="100" r="96" stroke="#F0E9DE" strokeWidth="0.3" />
+        </svg>
+
+        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-8">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] uppercase text-white/90 bg-white/15 border border-white/25 backdrop-blur rounded-full px-3 py-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-              {greetingText}
-            </span>
-            <h1 className="text-[30px] sm:text-4xl lg:text-[42px] font-extrabold text-white tracking-tight leading-[1.05] mt-3">
-              {greetingText === "Buenas noches" ? "Que descanses" : "Hola"}, {user.name.split(" ")[0]}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[rgba(240,233,222,0.62)]">
+              <span className="inline-flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#D6A078]" />
+                {greetingText}
+              </span>
+              <span className="hidden sm:inline text-[rgba(240,233,222,0.3)]">/</span>
+              <span className="hidden sm:inline normal-case tracking-[0.02em] text-[12.5px] font-medium">{dateStr}</span>
+            </div>
+            <h1 className="font-display text-[38px] sm:text-[50px] lg:text-[56px] font-[380] leading-[1.02] tracking-[-0.03em] mt-4">
+              {greetingText === "Buenas noches" ? "Que descanses" : "Hola"},{" "}
+              <em className="italic font-[350] text-[#D6A078]">{firstName}</em>
             </h1>
-            <p className="text-white/75 text-sm sm:text-[15px] mt-2">{dateStr} · Tienes {pending.length} pendiente{pending.length === 1 ? "" : "s"} y {overdue.length} atrasada{overdue.length === 1 ? "" : "s"}</p>
-            <div className="flex flex-wrap gap-2 mt-5">
-              <button onClick={handleNewTask} className="inline-flex items-center gap-2 bg-white text-[#2e3a59] font-bold text-sm rounded-xl px-4 py-2.5 shadow-lg hover:scale-[1.03] active:scale-95 transition-transform">
-                <span className="text-lg leading-none">+</span> Nueva tarea
+            <p className="text-[14px] sm:text-[15px] text-[rgba(240,233,222,0.72)] mt-3">
+              <span className="sm:hidden">{dateStr} · </span>{statusLine}
+            </p>
+            <div className="flex flex-wrap gap-2.5 mt-7">
+              <button onClick={handleNewTask} className="btn btn-md btn-clay">
+                <Icon name="plus" size={16} strokeWidth={2} /> Nueva tarea
               </button>
-              <button onClick={() => router.push("/calendar")} className="inline-flex items-center gap-2 bg-white/15 border border-white/25 backdrop-blur text-white font-semibold text-sm rounded-xl px-4 py-2.5 hover:bg-white/25 transition-colors">
-                Ver calendario
+              <button onClick={() => router.push("/calendar")} className="btn btn-md border border-[rgba(240,233,222,0.2)] text-[#F0E9DE] hover:bg-[rgba(240,233,222,0.07)]">
+                <Icon name="calendar" size={16} /> Ver calendario
               </button>
             </div>
           </div>
 
-          <div className="flex lg:flex-col items-center lg:items-end gap-3 shrink-0">
-            <div className="bg-white/15 border border-white/25 backdrop-blur-xl rounded-3xl px-5 sm:px-6 py-4 text-center min-w-[150px] shadow-inner">
-              <div className="text-4xl sm:text-5xl font-mono font-extrabold text-white tracking-tight leading-none tabular-nums">{timeStr}</div>
-              <div className="text-[10px] text-white/70 uppercase tracking-[0.22em] mt-1.5 font-semibold">{preferences.timeFormat === 24 ? "24 horas" : "12 horas"}</div>
+          <div className="flex items-end justify-between lg:flex-col lg:items-end gap-4 shrink-0 lg:pl-10 lg:border-l border-[rgba(240,233,222,0.12)]">
+            <div className="lg:text-right">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[rgba(240,233,222,0.5)]">{preferences.timeFormat === 24 ? "Hora local · 24 h" : "Hora local · 12 h"}</p>
+              <p className="font-display tabular text-[48px] sm:text-[60px] leading-none font-[320] tracking-[-0.035em] mt-2">{timeStr}</p>
             </div>
             <button
               onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-              className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 backdrop-blur text-white flex items-center justify-center hover:bg-white/25 transition-all text-lg"
+              className="icon-btn border border-[rgba(240,233,222,0.16)] text-[rgba(240,233,222,0.8)] hover:bg-[rgba(240,233,222,0.08)] hover:text-[#F0E9DE]"
               aria-label="Cambiar tema"
             >
-              {theme === "light" ? "🌙" : "☀️"}
+              <Icon name={theme === "light" ? "moon" : "sun"} size={17} />
             </button>
           </div>
         </div>
       </section>
 
-      {toast && <div className="mb-4 px-4 py-3 rounded-2xl glass-modal text-sm font-medium fade-in">{toast.message}</div>}
+      {toast && <Notice tone="success" className="mb-5">{toast.message}</Notice>}
 
-      {/* ——— Stats ——— */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-6 stagger">
-        <StatBadge label="Pendientes" value={pending.length} icon="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" color="accent" />
-        <StatBadge label="Completadas" value={completed.length} icon="M5 13l4 4L19 7" color="success" />
-        <StatBadge label="Atrasadas" value={overdue.length} icon="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" color="alert" />
-        <StatBadge label="Hoy" value={totalToday} icon="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2" color="warning" />
-      </div>
+      {/* ——— Indicadores ——— */}
+      <StatStrip
+        className="mb-5 sm:mb-6"
+        items={[
+          { label: "Pendientes", value: pending.length, icon: ICONS.tasks, color: "accent" },
+          { label: "Completadas", value: completed.length, icon: ICONS.check, color: "success" },
+          { label: "Atrasadas", value: overdue.length, icon: ICONS.alert, color: "alert" },
+          { label: "Para hoy", value: totalToday, icon: ICONS.calendar, color: "clay" },
+        ]}
+      />
 
-      {/* ——— Bento: Mi día + lateral ——— */}
-      <div className="grid lg:grid-cols-3 gap-4 sm:gap-5 items-start">
-        <section className="lg:col-span-2 card p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
-            <div>
-              <h2 className="section-title">Mi día</h2>
-              <p className="section-subtitle mt-0.5">Tus actividades de hoy, en orden</p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={handleNewTask} className="shrink-0">+ Agregar</Button>
+      {/* ——— Mi día + lateral ——— */}
+      <div className="grid lg:grid-cols-3 gap-5 sm:gap-6 items-start">
+        <section className="lg:col-span-2 card overflow-hidden">
+          <div className="px-5 sm:px-7 pt-6 pb-4">
+            <SectionHeader
+              title="Mi día"
+              subtitle="Tus actividades de hoy, en orden"
+              action={<Button variant="ghost" size="sm" onClick={handleNewTask}><Icon name="plus" size={14} strokeWidth={2} />Agregar</Button>}
+            />
           </div>
 
           {sortedToday.length === 0 ? (
             <EmptyState title="Sin actividades hoy" subtitle="Tu día está libre. Agrega una tarea para empezar con energía." icon="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" action={handleNewTask} actionLabel="Crear primera tarea" />
           ) : (
-            <div className="relative space-y-0">
-              <div className="absolute left-[35px] sm:left-[39px] top-3 bottom-3 w-px bg-[var(--color-divider)]" aria-hidden />
+            <ol className="relative pb-3">
+              <span className="absolute left-[90px] sm:left-[110px] top-2 bottom-5 w-px bg-[var(--color-divider)]" aria-hidden />
               {sortedToday.map((t) => {
                 const cat = db.categories.find((c) => c.id === t.categoryId);
                 const overdueT = !t.completed && isPastDue(t.dueDate, t.dueTime, today);
                 const timeLabel = formatTaskTime(t.dueDate, t.dueTime, preferences.timeFormat);
                 return (
-                  <div key={t.id} className="relative flex gap-3 sm:gap-4 py-2.5 group">
-                    <div className="w-[52px] sm:w-[56px] shrink-0 text-right pt-2.5">
-                      <span className="text-[12px] font-mono font-bold text-[var(--color-text-secondary)] tabular-nums">{timeLabel || "Todo el día"}</span>
-                    </div>
-                    <div className={`relative z-10 mt-2.5 w-3 h-3 rounded-full ring-4 ring-[var(--color-surface-solid)] shrink-0 ${PRIORITY_DOT[t.priority] || "bg-[var(--color-accent)]"}`} />
-                    <div className={`flex-1 min-w-0 rounded-2xl border p-3.5 sm:p-4 transition-all flex items-center gap-3 ${t.completed ? "bg-transparent border-[var(--color-divider)] opacity-70" : "bg-[var(--color-surface-hover)] border-[var(--color-glass-border)] hover:border-[var(--color-accent)]/40 hover:shadow-[var(--color-shadow-md)]"}`}>
-                      <button
-                        onClick={() => toggleTask(t.id)}
-                        className={`w-6 h-6 rounded-full border-2 shrink-0 flex items-center justify-center transition-all ${t.completed ? "bg-[var(--color-success)] border-[var(--color-success)] text-white" : "border-[var(--color-border)] bg-[var(--color-surface)] hover:border-[var(--color-success)]"}`}
-                        aria-label={t.completed ? "Marcar como pendiente" : "Marcar como completada"}
-                      >
-                        {t.completed && <svg width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
-                      </button>
-                      <button onClick={() => handleEditTask(t.id)} className="flex-1 min-w-0 text-left">
-                        <span className={`block text-sm font-semibold truncate ${t.completed ? "line-through text-[var(--color-text-muted)]" : "text-[var(--color-text)]"}`}>{t.title}</span>
-                        {t.description && <span className="block text-[12px] text-[var(--color-text-secondary)] truncate mt-0.5">{t.description}</span>}
-                        <span className="flex flex-wrap items-center gap-1.5 mt-2">
-                          <Badge variant={t.priority}>{capitalize(t.priority)}</Badge>
-                          {overdueT && <Badge variant="alert">Atrasada</Badge>}
-                          {cat && <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-text-secondary)]"><span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cat.color }} />{cat.name}</span>}
-                        </span>
-                      </button>
-                      <button onClick={() => deleteTask(t.id)} className="w-8 h-8 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-alert)] hover:bg-[var(--color-alert-light)] transition-all flex items-center justify-center shrink-0 sm:opacity-0 sm:group-hover:opacity-100" title="Eliminar" aria-label="Eliminar">
-                        <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                      </button>
-                    </div>
-                  </div>
+                  <li key={t.id} className="group row-item relative flex items-start gap-3 sm:gap-4 pl-4 pr-3 sm:pl-6 sm:pr-5 py-3.5">
+                    <span className={`w-[58px] sm:w-[66px] shrink-0 text-right pt-[3px] font-mono text-[12px] tabular ${overdueT ? "text-[var(--color-alert-ink)]" : "text-[var(--color-text-muted)]"}`}>
+                      {timeLabel || "Todo el día"}
+                    </span>
+                    <span className="relative z-10 mt-[7px] w-[9px] h-[9px] rounded-full ring-[3px] ring-[var(--color-surface)] shrink-0" style={{ backgroundColor: t.completed ? "var(--color-success)" : PRIORITY_META[t.priority]?.color ?? "var(--color-slate)" }} />
+                    <TaskCheck checked={t.completed} onToggle={() => toggleTask(t.id)} className="ml-1" />
+                    <button onClick={() => handleEditTask(t.id)} className="flex-1 min-w-0 text-left">
+                      <span className={`block text-[14px] font-medium leading-snug ${t.completed ? "line-through text-[var(--color-text-muted)]" : "text-[var(--color-text)]"}`}>{t.title}</span>
+                      {t.description && <span className="block text-[12.5px] text-[var(--color-text-secondary)] truncate mt-0.5">{t.description}</span>}
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-2">
+                        <PriorityBadge priority={t.priority} />
+                        {overdueT && <Badge variant="alert">Atrasada</Badge>}
+                        {cat && <CategoryTag name={cat.name} color={cat.color} />}
+                      </span>
+                    </button>
+                    <IconButton icon="trash" label="Eliminar" size="sm" variant="danger" onClick={() => deleteTask(t.id)} className="reveal-actions text-[var(--color-text-muted)]" />
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           )}
         </section>
 
         {/* Lateral */}
-        <aside className="space-y-4 sm:space-y-5">
-          <Card className="p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-[0.1em]">Progreso de hoy</p>
-                <p className="text-lg font-extrabold tracking-tight mt-0.5">{doneToday} de {totalToday} tareas</p>
-              </div>
-              <div className="relative w-14 h-14 shrink-0">
-                <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
-                  <circle cx="28" cy="28" r="24" stroke="var(--color-divider)" strokeWidth="6" fill="none" />
-                  <circle cx="28" cy="28" r="24" stroke="var(--color-accent)" strokeWidth="6" fill="none" strokeDasharray="151" strokeDashoffset={151 - (151 * progress) / 100} strokeLinecap="round" style={{ transition: "stroke-dashoffset .8s ease" }} />
-                </svg>
-                <span className="absolute inset-0 flex items-center justify-center text-[13px] font-extrabold">{progress}%</span>
+        <aside className="space-y-5 sm:space-y-6">
+          <div className="card-muted p-5 sm:p-6">
+            <div className="flex items-center gap-5">
+              <ProgressRing value={progress} size={76} stroke={5}>
+                <span className="stat-value text-[22px]">{progress}<span className="text-[13px] text-[var(--color-text-muted)]">%</span></span>
+              </ProgressRing>
+              <div className="min-w-0">
+                <p className="kicker">Progreso de hoy</p>
+                <p className="font-display text-[22px] font-[420] tracking-[-0.015em] mt-1.5 leading-tight">{doneToday} de {totalToday} tareas</p>
+                <p className="text-[12.5px] text-[var(--color-text-secondary)] mt-1">
+                  {totalToday === 0 ? "Sin tareas para hoy. ¡Aprovecha el día!" : progress === 100 ? "Todo listo por hoy." : `${totalToday - doneToday} por completar`}
+                </p>
               </div>
             </div>
-            <div className="w-full bg-[var(--color-divider)] rounded-full h-2.5 overflow-hidden">
-              <div className="h-full rounded-full transition-all duration-700 ease-out" style={{ width: `${progress}%`, background: "linear-gradient(90deg, var(--color-accent), var(--color-accent-hover))" }} />
-            </div>
-            {totalToday === 0 && <p className="mt-3 text-xs text-[var(--color-text-secondary)]">Sin tareas para hoy. ¡Aprovecha el día!</p>}
-          </Card>
+          </div>
 
-          <Card className="p-5 sm:p-6">
-            <h3 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-[0.1em] mb-4">Próximos recordatorios</h3>
+          <div className="card overflow-hidden">
+            <div className="px-5 sm:px-6 pt-5 pb-3 flex items-center justify-between">
+              <p className="kicker">Próximos recordatorios</p>
+              <button onClick={() => router.push("/reminders")} className="text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] inline-flex items-center gap-1">Ver todos<Icon name="chevronRight" size={13} /></button>
+            </div>
             {upcomingReminders.length === 0 ? (
-              <p className="text-[13px] text-[var(--color-text-secondary)]">Sin recordatorios programados.</p>
+              <p className="px-5 sm:px-6 pb-5 text-[13px] text-[var(--color-text-muted)]">Sin recordatorios programados.</p>
             ) : (
-              <ul className="space-y-2.5">
+              <ul className="list-rows pb-2">
                 {upcomingReminders.map((r) => (
-                  <li key={r.id} className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--color-surface-hover)] border border-[var(--color-glass-border)]">
-                    <span className="w-9 h-9 rounded-xl bg-[var(--color-warning-light)] text-[var(--color-warning)] flex items-center justify-center shrink-0">
-                      <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                  <li key={r.id} className="flex items-center gap-3 px-5 sm:px-6 py-3">
+                    <span className="w-8 h-8 rounded-[9px] bg-[var(--color-clay-light)] text-[var(--color-clay-ink)] flex items-center justify-center shrink-0">
+                      <Icon name="bell" size={15} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold truncate">{r.title}</span>
-                      <span className="block text-[11px] text-[var(--color-text-secondary)]">{formatRelative(r.datetime)}</span>
+                      <span className="block text-[13.5px] font-medium truncate">{r.title}</span>
+                      <span className="block text-[11.5px] text-[var(--color-text-muted)]">{formatRelative(r.datetime)}</span>
                     </span>
-                    <Badge variant="accent" className="shrink-0">Pronto</Badge>
+                    <Badge variant="clay" className="shrink-0">Pronto</Badge>
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
 
-          <Card className="p-5 sm:p-6">
-            <h3 className="text-[11px] font-bold text-[var(--color-text-secondary)] uppercase tracking-[0.1em] mb-4">Próximas alarmas</h3>
+            <div className="hairline mx-5 sm:mx-6" />
+
+            <div className="px-5 sm:px-6 pt-5 pb-3 flex items-center justify-between">
+              <p className="kicker">Próximas alarmas</p>
+              <button onClick={() => router.push("/alarms")} className="text-[12px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] inline-flex items-center gap-1">Ver todas<Icon name="chevronRight" size={13} /></button>
+            </div>
             {upcomingAlarms.length === 0 ? (
-              <p className="text-[13px] text-[var(--color-text-secondary)]">Sin alarmas activas.</p>
+              <p className="px-5 sm:px-6 pb-5 text-[13px] text-[var(--color-text-muted)]">Sin alarmas activas.</p>
             ) : (
-              <ul className="space-y-2.5">
+              <ul className="list-rows pb-2">
                 {upcomingAlarms.map((a) => (
-                  <li key={a.id} className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--color-surface-hover)] border border-[var(--color-glass-border)]">
-                    <span className="w-9 h-9 rounded-xl bg-[var(--color-accent-light)] text-[var(--color-accent)] flex items-center justify-center shrink-0">
-                      <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold truncate">{a.name}</span>
-                      <span className="block text-[11px] font-mono text-[var(--color-text-secondary)] tabular-nums">{a.time}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-success)] shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] animate-pulse" />Activa
+                  <li key={a.id} className="flex items-center gap-3 px-5 sm:px-6 py-3">
+                    <span className="font-display tabular text-[22px] font-[400] tracking-[-0.02em] w-[64px] shrink-0">{a.time}</span>
+                    <span className="min-w-0 flex-1 text-[13.5px] font-medium truncate">{a.name}</span>
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--color-success-ink)] shrink-0">
+                      <span className="live-dot" />Activa
                     </span>
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
+          </div>
         </aside>
       </div>
 
-      <div className="flex items-center gap-2 text-[11px] text-[var(--color-text-muted)] pt-1">
-        <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" />
+      <div className="flex items-center gap-2 text-[11.5px] text-[var(--color-text-muted)] mt-8">
+        <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-clay)]" />
         Planix — Tus datos se guardan automáticamente en este dispositivo.
       </div>
 

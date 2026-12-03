@@ -17,9 +17,10 @@ export default function EditTaskClient() {
 
   if (!taskId) {
     return (
-      <div className="p-6 text-center">
-        <p className="mb-4">No se especificó la tarea que quieres editar.</p>
-        <button type="button" onClick={goBack} className="text-[var(--color-accent)] underline">
+      <div className="page-wrap max-w-md text-center py-16">
+        <p className="font-display text-[22px] mb-2">Tarea no encontrada</p>
+        <p className="text-[var(--color-text-secondary)] mb-6">No se especificó la tarea que quieres editar.</p>
+        <button type="button" onClick={goBack} className="btn btn-md btn-ghost">
           Volver a tareas
         </button>
       </div>

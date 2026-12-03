@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/lib/providers";
-import { Card, Badge, Input } from "@/components/ui";
+import { Icon, Input, PageHeader, type IconName } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 
 export default function SearchPage() {
@@ -43,22 +43,27 @@ export default function SearchPage() {
     return r;
   }, [query, tasks, reminders, alarms, categories, router]);
 
-  return (
-    <div className="page section max-w-3xl mx-auto px-4">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">Buscar</h1>
-        <p className="text-[var(--color-text-secondary)]">Encuentra tareas, recordatorios, alarmas y categorías.</p>
-      </div>
+  const TYPE_META: Record<string, { icon: IconName; tone: string }> = {
+    tarea: { icon: "tasks", tone: "bg-[var(--color-slate-light)] text-[var(--color-slate)]" },
+    recordatorio: { icon: "bell", tone: "bg-[var(--color-clay-light)] text-[var(--color-clay-ink)]" },
+    alarma: { icon: "alarm", tone: "bg-[var(--color-success-light)] text-[var(--color-success-ink)]" },
+    "categoría": { icon: "flag", tone: "bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]" },
+  };
 
-      <Card className="mb-6 p-4">
+  return (
+    <div className="page-wrap max-w-[800px] fade-in">
+      <PageHeader eyebrow="Explorar" title="Buscar" subtitle="Encuentra tareas, recordatorios, alarmas y categorías." />
+
+      <div className="input-icon mb-8">
+        <Icon name="search" size={20} className="!left-4" />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar en Planix..."
           autoFocus
-          className="text-lg"
+          className="!pl-12 min-h-[56px] text-[17px] rounded-[14px] shadow-[var(--color-shadow)]"
         />
-      </Card>
+      </div>
 
       {!query.trim() ? (
         <EmptyState
@@ -67,29 +72,37 @@ export default function SearchPage() {
           icon="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
         />
       ) : (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider">
+        <div>
+          <p className="kicker mb-3 px-1">
             {results.length} resultado{results.length !== 1 ? "s" : ""}
           </p>
           {results.length === 0 ? (
-            <EmptyState
-              title="Sin resultados"
-              subtitle="No se encontró nada que coincida con tu búsqueda."
-              icon="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
+            <div className="card">
+              <EmptyState
+                title="Sin resultados"
+                subtitle="No se encontró nada que coincida con tu búsqueda."
+                icon="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+              />
+            </div>
           ) : (
-            results.map((item) => (
-              <Card key={item.id} className="p-4 flex items-center justify-between hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer" onClick={item.onClick}>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[var(--color-text-muted)] text-xs font-medium">{item.type}</span>
-                  </div>
-                  <p className="text-sm font-medium text-[var(--color-text)]">{item.title}</p>
-                  <p className="text-[12px] text-[var(--color-text-secondary)]">{item.subtitle}</p>
-                </div>
-                <Badge variant="accent" className="text-[10px]">Abrir</Badge>
-              </Card>
-            ))
+            <ul className="card list-rows overflow-hidden">
+              {results.map((item) => {
+                const meta = TYPE_META[item.type] ?? TYPE_META["categoría"];
+                return (
+                  <li key={item.id}>
+                    <button type="button" className="group row-item w-full flex items-center gap-4 px-4 sm:px-5 py-4 text-left" onClick={item.onClick}>
+                      <span className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${meta.tone}`}><Icon name={meta.icon} size={16} /></span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-muted)]">{item.type}</span>
+                        <span className="block text-[14.5px] font-medium text-[var(--color-text)] truncate mt-0.5">{item.title}</span>
+                        <span className="block text-[12.5px] text-[var(--color-text-secondary)] truncate">{item.subtitle}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--color-text-muted)] group-hover:text-[var(--color-text)] transition-colors">Abrir<Icon name="arrowRight" size={14} /></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       )}

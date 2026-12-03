@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useApp } from "@/lib/providers";
 import { generateId } from "@/lib/storage";
 import { nowIso, formatRelative, formatTime, nextReminderOccurrence } from "@/lib/date-utils";
-import { Card, Button, Input, Badge, Label, Select } from "@/components/ui";
+import { Button, Input, Badge, Label, Select, Icon, ICONS, IconButton, Notice, PageHeader, SearchInput } from "@/components/ui";
 import { Dialog } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import FAB from "@/components/FAB";
@@ -106,56 +106,74 @@ export default function RemindersPage() {
     setOpen(false); setEditId(null); showToast(editId ? "Recordatorio actualizado" : "Recordatorio creado", "success");
   }, [editId, user.id, db, saveDb, showToast]);
 
+  const pendingCount = reminders.filter((r) => !r.attended).length;
+
   return (
-    <div className="page section max-w-3xl mx-auto px-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">Recordatorios</h1>
-          <p className="text-[var(--color-text-secondary)]">Recibe avisos para no olvidar nada importante.</p>
-        </div>
-        <div className="flex items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setOpen(true)}>+ Nuevo recordatorio</Button></div>
+    <div className="page-wrap max-w-[880px] fade-in">
+      <PageHeader
+        eyebrow="Tiempo"
+        title="Recordatorios"
+        subtitle="Recibe avisos para no olvidar nada importante."
+        actions={<Button onClick={() => setOpen(true)}><Icon name="plus" size={16} strokeWidth={2} />Nuevo recordatorio</Button>}
+      />
+
+      {toast && (<Notice tone={toast.type} className="mb-5">{toast.message}</Notice>)}
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+        <div className="flex-1"><Label className="sr-only">Buscar recordatorios</Label><SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por título..." aria-label="Buscar recordatorios" /></div>
+        <p className="text-[12.5px] text-[var(--color-text-muted)] sm:pl-2 shrink-0"><span className="text-[var(--color-text)] font-semibold tabular">{pendingCount}</span> pendiente{pendingCount === 1 ? "" : "s"}</p>
       </div>
 
-      {toast && (<div className="mb-4 px-4 py-3 rounded-[var(--radius)] bg-[#43A581]/10 border border-[#43A581]/20 text-[#2E7D58] text-sm fade-in">{toast.message}</div>)}
-
-      <div className="mb-8"><Label>Buscar recordatorios</Label><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por título..." /></div>
-
-      <div className="space-y-3">
-        {filtered.length === 0 ? (
-          <EmptyState title="Sin recordatorios" subtitle="Crea un recordatorio para recibir un aviso en la fecha y hora que elijas." icon="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" action={() => setOpen(true)} actionLabel="Crear recordatorio" />
-        ) : (
-          filtered.map((r) => {
+      {filtered.length === 0 ? (
+        <div className="card">
+          <EmptyState title="Sin recordatorios" subtitle="Crea un recordatorio para recibir un aviso en la fecha y hora que elijas." icon={ICONS.bell} action={() => setOpen(true)} actionLabel="Crear recordatorio" />
+        </div>
+      ) : (
+        <ul className="card list-rows overflow-hidden">
+          {filtered.map((r) => {
             const task = tasks.find((t) => t.id === r.taskId);
             const passed = new Date(r.datetime).getTime() < now && !r.attended;
+            const when = new Date(r.datetime);
+            const validDate = !isNaN(when.getTime());
             return (
-              <Card key={r.id} className="p-4 flex items-start gap-3 border-l-4" style={{ borderLeftColor: passed ? "var(--color-alert)" : "var(--color-accent)" }}>
+              <li key={r.id} className={["group row-item flex items-start gap-4 px-4 sm:px-6 py-5", r.attended ? "opacity-70" : ""].filter(Boolean).join(" ")}>
+                <div className={["w-[54px] shrink-0 rounded-[12px] text-center py-2 border", passed ? "border-[var(--color-alert-light)] bg-[var(--color-alert-light)] text-[var(--color-alert-ink)]" : r.attended ? "border-[var(--color-border)] text-[var(--color-text-muted)]" : "border-transparent bg-[var(--color-clay-light)] text-[var(--color-clay-ink)]"].join(" ")}>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.1em] leading-none">{validDate ? when.toLocaleDateString("es", { month: "short" }).replace(".", "") : "—"}</p>
+                  <p className="font-display text-[24px] leading-none mt-1.5 tabular">{validDate ? when.getDate() : "·"}</p>
+                </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <p className={["text-sm font-semibold", r.attended ? "text-[var(--color-text-muted)]" : "text-[var(--color-text)]", passed ? " text-[var(--color-alert)]" : ""].filter(Boolean).join(" ")}>{r.title}</p>
-                    {r.attended && <Badge variant="success" className="text-[10px] px-2 py-0.5">Atendido</Badge>}
-                    {passed && !r.attended && <Badge variant="alert" className="text-[10px] px-2 py-0.5">Vencido</Badge>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className={["text-[15px] font-medium", r.attended ? "text-[var(--color-text-muted)] line-through" : passed ? "text-[var(--color-alert-ink)]" : "text-[var(--color-text)]"].filter(Boolean).join(" ")}>{r.title}</p>
+                    {r.attended && <Badge variant="success">Atendido</Badge>}
+                    {passed && !r.attended && <Badge variant="alert">Vencido</Badge>}
+                    {r.repeat !== "none" && <Badge variant="outline"><Icon name="repeat" size={11} strokeWidth={2} />{REPEATS.find((x) => x.value === r.repeat)?.label}</Badge>}
                   </div>
-                  {r.description && (<p className="text-[12px] text-[var(--color-text-secondary)] mb-2">{r.description}</p>)}
-                  <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-secondary)] mb-2">
-                    <span>📅 {formatRelative(r.datetime)}</span>
-                    <span>⏰ {formatTime(r.datetime, 24)}</span>
-                    {r.anticipation > 0 && <span>⏳ {r.anticipation} min antes</span>}
-                    {task && <span>📋 {task.title}</span>}
+                  {r.description && (<p className="text-[12.5px] text-[var(--color-text-secondary)] mt-1">{r.description}</p>)}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-[var(--color-text-secondary)] mt-2.5">
+                    <span className="inline-flex items-center gap-1.5"><Icon name="calendar" size={13} />{formatRelative(r.datetime)}</span>
+                    <span className="inline-flex items-center gap-1.5 tabular"><Icon name="clock" size={13} />{formatTime(r.datetime, 24)}</span>
+                    {r.anticipation > 0 && <span className="inline-flex items-center gap-1.5"><Icon name="hourglass" size={13} />{r.anticipation} min antes</span>}
+                    {task && <span className="inline-flex items-center gap-1.5 min-w-0"><Icon name="link" size={13} /><span className="truncate max-w-[180px]">{task.title}</span></span>}
                   </div>
-                  <div className="flex items-center gap-2">
-                    {!r.attended && (<Button variant="ghost" size="sm" onClick={() => markAttended(r.id)}>Marcar atendido</Button>)}
-                    <div className="flex gap-1">{[5, 10, 15].map((m) => (
-                      <button key={m} onClick={(e) => { e.stopPropagation(); postpone(r.id, m); }} className="w-6 h-6 rounded text-[10px] border border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-accent)] hover:text-white hover:border-[var(--color-accent)] transition-all" title={`Posponer ${m} min`}>{+m}</button>
-                    ))}</div>
-                    <button onClick={(e) => { e.stopPropagation(); openEdit(r.id); }} className="text-[var(--color-text-muted)] hover:text-[var(--color-accent)] p-1 transition-colors" title="Editar"><svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg></button>
-                    <button onClick={(e) => { e.stopPropagation(); deleteReminder(r.id); }} className="text-[var(--color-text-muted)] hover:text-[var(--color-alert)] p-1 transition-colors" title="Eliminar"><svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
+                  <div className="flex flex-wrap items-center gap-2 mt-4">
+                    {!r.attended && (<Button variant="ghost" size="sm" onClick={() => markAttended(r.id)}><Icon name="check" size={14} strokeWidth={2} />Marcar atendido</Button>)}
+                    <div className="inline-flex items-center rounded-[8px] border border-[var(--color-border)] overflow-hidden" role="group" aria-label="Posponer">
+                      <span className="px-2.5 text-[11px] font-medium text-[var(--color-text-muted)] border-r border-[var(--color-border)] h-8 inline-flex items-center gap-1"><Icon name="clock" size={12} />Posponer</span>
+                      {[5, 10, 15].map((m) => (
+                        <button key={m} onClick={(e) => { e.stopPropagation(); postpone(r.id, m); }} className="h-8 px-2.5 text-[11.5px] font-medium tabular text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors [&+&]:border-l [&+&]:border-[var(--color-border)]" title={`Posponer ${m} min`}>+{m}</button>
+                      ))}
+                    </div>
+                    <div className="reveal-actions flex items-center gap-0.5 ml-auto">
+                      <IconButton icon="edit" label="Editar" size="sm" onClick={(e) => { e.stopPropagation(); openEdit(r.id); }} />
+                      <IconButton icon="trash" label="Eliminar" size="sm" variant="danger" onClick={(e) => { e.stopPropagation(); deleteReminder(r.id); }} />
+                    </div>
                   </div>
                 </div>
-              </Card>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ul>
+      )}
 
       <ReminderFormModal open={open} onClose={closeModal} editId={editId} onSave={handleSave} />
 
@@ -205,21 +223,26 @@ function ReminderFormModal({ open, onClose, editId, onSave }: { open: boolean; o
   if (!open) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-md">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <h2 className="text-lg font-bold text-[var(--color-text)]">{editId ? "Editar recordatorio" : "Nuevo recordatorio"}</h2>
+    <Dialog open={open} onClose={onClose} className="sm:max-w-md">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="pr-10">
+          <p className="eyebrow mb-2.5">Recordatorio</p>
+          <h2 className="font-display text-[26px] font-[420] tracking-[-0.02em] leading-tight text-[var(--color-text)]">{editId ? "Editar recordatorio" : "Nuevo recordatorio"}</h2>
+        </div>
 
         <div><Label>Título</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus /></div>
         <div><Label>Descripción</Label><Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Opcional" /></div>
         <div><Label>Fecha y hora</Label><Input type="datetime-local" value={datetime} onChange={(e) => setDatetime(e.target.value)} required /></div>
-        <div><Label>Anticipación del aviso</Label><Select value={anticipation.toString()} onChange={(v) => setAnticipation(Number(v))} options={ANTICIPATIONS.map((a) => ({ label: a === 0 ? "Al momento" : `${a} min antes`, value: a.toString() }))} /></div>
-        <div><Label>Repetición</Label><Select value={repeat} onChange={(value) => {
-          const option = REPEATS.find((item) => item.value === value);
-          if (option) setRepeat(option.value);
-        }} options={REPEATS} /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label>Anticipación</Label><Select value={anticipation.toString()} onChange={(v) => setAnticipation(Number(v))} options={ANTICIPATIONS.map((a) => ({ label: a === 0 ? "Al momento" : `${a} min antes`, value: a.toString() }))} /></div>
+          <div><Label>Repetición</Label><Select value={repeat} onChange={(value) => {
+            const option = REPEATS.find((item) => item.value === value);
+            if (option) setRepeat(option.value);
+          }} options={REPEATS} /></div>
+        </div>
         <div><Label>Asociar a una tarea (opcional)</Label><Select value={taskId || ""} onChange={(v) => setTaskId(v || null)} options={[{ label: "Ninguna", value: "" }, ...tasks.map((t) => ({ label: t.title, value: t.id }))]} /></div>
 
-        <div className="pt-4 border-t border-[var(--color-border)] flex justify-end gap-3">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-5 border-t border-[var(--color-divider)]">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button variant="primary" type="submit">{editId ? "Guardar" : "Crear recordatorio"}</Button>
         </div>

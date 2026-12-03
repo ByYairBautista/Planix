@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useApp } from "@/lib/providers";
 import { isPastDue, todayStr } from "@/lib/date-utils";
-import { Card, StatBadge } from "@/components/ui";
+import { ICONS, PageHeader, ProgressRing, StatStrip, categoryTone } from "@/components/ui";
 
 export default function StatsPage() {
   const { db, user } = useApp();
@@ -45,63 +45,88 @@ export default function StatsPage() {
 
   const maxBar = Math.max(...catActivity.map((c) => c.count), 1);
 
+  const weekdayShort = (ds: string) => {
+    const [y, mo, d] = ds.split("-").map(Number);
+    return new Date(y, mo - 1, d).toLocaleDateString("es", { weekday: "narrow" });
+  };
+  const completedOn = (ds: string) => completed.filter((t) => t.completedAt && t.completedAt.slice(0, 10) === ds).length;
+  const maxDay = Math.max(1, ...last7.map(completedOn));
+
   return (
-    <div className="page section max-w-3xl mx-auto px-4">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-[var(--color-text)]">Estadísticas</h1>
-        <p className="text-[var(--color-text-secondary)]">Tu productividad a simple vista.</p>
-      </div>
+    <div className="page-wrap max-w-[960px] fade-in">
+      <PageHeader eyebrow="Análisis" title="Estadísticas" subtitle="Tu productividad a simple vista." />
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <StatBadge label="Tareas completadas" value={completed.length} icon="M5 13l4 4L19 7" color="text-[var(--color-success)]" />
-        <StatBadge label="Tareas pendientes" value={pending.length} icon="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" color="text-[var(--color-accent)]" />
-        <StatBadge label="Porcentaje" value={productivity + "%"} icon="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" color="text-[var(--color-text)]" />
-        <StatBadge label="Atrasadas" value={overdue.length} icon="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6" color="text-[var(--color-alert)]" />
-      </div>
+      <StatStrip
+        className="mb-6"
+        items={[
+          { label: "Completadas", value: completed.length, icon: ICONS.check, color: "success" },
+          { label: "Pendientes", value: pending.length, icon: ICONS.tasks, color: "accent" },
+          { label: "Porcentaje", value: productivity + "%", icon: ICONS.stats, color: "clay" },
+          { label: "Atrasadas", value: overdue.length, icon: ICONS.alert, color: "alert" },
+        ]}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 p-6">
-          <h3 className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-4">Rendimiento general</h3>
-          <div className="flex items-center gap-4">
-            <div className="relative w-32 h-32">
-              <svg className="w-full h-full transform -rotate-90"><circle cx="64" cy="64" r="54" stroke="var(--color-divider)" strokeWidth="10" fill="none" /><circle cx="64" cy="64" r="54" stroke="var(--color-accent)" strokeWidth="10" fill="none" strokeDasharray="340" strokeDashoffset={340 - (340 * productivity) / 100} style={{ transition: "stroke-dashoffset 0.8s ease" }} /></svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-bold text-[var(--color-text)]">{productivity}</span><span className="text-xs text-[var(--color-text-secondary)]">%</span></div>
-            </div>
-            <div>
-              <p className="text-sm text-[var(--color-text-secondary)]">de tus tareas están completadas</p>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1">{completed.length} de {total} tareas</p>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 sm:gap-6">
+        <section className="card lg:col-span-3 p-6 sm:p-7">
+          <p className="kicker mb-5">Rendimiento general</p>
+          <div className="flex items-center gap-7">
+            <ProgressRing value={productivity} size={136} stroke={8}>
+              <span className="text-center">
+                <span className="stat-value text-[40px] block">{productivity}<span className="text-[18px] text-[var(--color-text-muted)]">%</span></span>
+              </span>
+            </ProgressRing>
+            <div className="min-w-0">
+              <p className="font-display text-[22px] font-[420] leading-snug tracking-[-0.015em]">de tus tareas están completadas</p>
+              <p className="text-[13px] text-[var(--color-text-secondary)] mt-2">{completed.length} de {total} tareas</p>
+              <div className="flex gap-4 mt-4 text-[12px] text-[var(--color-text-muted)]">
+                <span className="inline-flex items-center gap-1.5"><span className="dot" style={{ background: "var(--color-success)" }} />Completadas</span>
+                <span className="inline-flex items-center gap-1.5"><span className="dot" style={{ background: "var(--color-divider)" }} />Restantes</span>
+              </div>
             </div>
           </div>
-        </Card>
+        </section>
 
-        <Card className="p-6">
-          <h3 className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-4">Racha actual</h3>
-          <div className="flex items-center justify-between mb-4"><span className="text-3xl font-bold text-[var(--color-text)]">{streakDays}</span><span className="text-xs text-[var(--color-text-secondary)]">días</span></div>
-          <div className="flex gap-1">{last7.map((ds) => { const done = completed.some((t) => t.completedAt && t.completedAt.slice(0, 10) === ds); return (<div key={ds} className="h-2 w-4 rounded-sm" style={{ backgroundColor: done ? "var(--color-accent)" : "var(--color-divider)" }} />); })}</div>
-          <p className="text-xs text-[var(--color-text-secondary)] mt-3">Últimos 7 días</p>
-        </Card>
+        <section className="card-muted lg:col-span-2 p-6 sm:p-7 flex flex-col">
+          <p className="kicker">Racha actual</p>
+          <div className="flex items-baseline gap-2 mt-4">
+            <span className="stat-value text-[52px]">{streakDays}</span>
+            <span className="text-[13px] text-[var(--color-text-secondary)]">días</span>
+          </div>
+          <div className="flex items-end gap-2 h-[72px] mt-auto pt-6">
+            {last7.map((ds) => {
+              const n = completedOn(ds);
+              const done = n > 0;
+              return (
+                <div key={ds} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+                  <div className="w-full rounded-[5px] transition-all duration-700" style={{ height: done ? `${30 + (n / maxDay) * 70}%` : "12%", backgroundColor: done ? "var(--color-clay)" : "var(--color-border)" }} />
+                  <span className="text-[10px] font-semibold uppercase text-[var(--color-text-muted)]">{weekdayShort(ds)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[12px] text-[var(--color-text-muted)] mt-3">Últimos 7 días</p>
+        </section>
       </div>
 
-      <Card className="mt-8 p-6">
-        <h3 className="text-xs font-semibold text-[var(--color-text-secondary)] uppercase tracking-wider mb-4">Actividad por categoría</h3>
-        <div className="space-y-3">
-          {catActivity.length === 0 ? (<p className="text-xs text-[var(--color-text-secondary)]">Sin actividad registrada.</p>) : (
+      <section className="card mt-5 sm:mt-6 p-6 sm:p-7">
+        <p className="kicker mb-5">Actividad por categoría</p>
+        <div className="space-y-4">
+          {catActivity.length === 0 ? (<p className="text-[13px] text-[var(--color-text-muted)]">Sin actividad registrada.</p>) : (
             catActivity.map((c) => {
               const barWidth = ((c.count / maxBar) * 100) + '%';
               return (
-                <div key={c.name} className="flex items-center gap-3">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
-                  <span className="text-sm text-[var(--color-text)] truncate">{c.name}</span>
-                  <div className="flex-1 h-2 bg-[var(--color-divider)] rounded overflow-hidden ml-4">
-                    <div className="h-full bg-[var(--color-accent)]" style={{ width: barWidth }}></div>
+                <div key={c.name} className="grid grid-cols-[120px_minmax(0,1fr)_32px] sm:grid-cols-[160px_minmax(0,1fr)_40px] items-center gap-4">
+                  <span className="inline-flex items-center gap-2 text-[13.5px] text-[var(--color-text)] truncate"><span className="dot" style={{ backgroundColor: categoryTone(c.color) }} />{c.name}</span>
+                  <div className="progress-track">
+                    <div className="progress-bar" style={{ width: barWidth, backgroundColor: categoryTone(c.color) }}></div>
                   </div>
-                  <span className="w-10 text-right text-xs font-medium text-[var(--color-text-secondary)]">{c.count}</span>
+                  <span className="text-right text-[13px] font-medium tabular text-[var(--color-text-secondary)]">{c.count}</span>
                 </div>
               );
             })
           )}
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

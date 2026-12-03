@@ -1,11 +1,20 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useApp } from "@/lib/providers";
 import { generateId } from "@/lib/storage";
 import { nowIso, parseHHmm } from "@/lib/date-utils";
 import { requestAudio } from "@/lib/sounds";
-import { Card, Button, Input, Badge, Label, Select, Switch } from "@/components/ui";
+import {
+  cancelNativeAlarm,
+  checkNativeAlarmPermissions,
+  isNativeAlarmSupported,
+  openNativeAlarmSettings,
+  requestNativeAlarmPermissions,
+  scheduleAlarm,
+  stopNativeAlarm,
+} from "@/lib/native-alarms";
+import { Button, Input, Badge, Label, Select, Switch, Icon, ICONS, IconButton, Notice, PageHeader, Segmented } from "@/components/ui";
 import { Dialog } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import FAB from "@/components/FAB";
@@ -52,6 +61,8 @@ export default function AlarmsPage() {
   const [soonest, setSoonest] = useState<Alarm & { nextTrigger: string | null } | null>(null);
   const [soonestTimeLeft, setSoonestTimeLeft] = useState("--:--:--");
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
+  const [testAlarm, setTestAlarm] = useState<{ id: string; triggerAt: string } | null>(null);
+  const [permissionWarning, setPermissionWarning] = useState<string | null>(null);
 
   const alarms = useMemo(() => db.alarms.filter((a) => a.userId === user.id), [db, user.id]);
 
@@ -83,8 +94,51 @@ export default function AlarmsPage() {
     setToast({ message: msg, type }); setTimeout(() => setToast(null), 4000);
   }, []);
 
+  const saveDbRef = useRef(saveDb);
+  useEffect(() => { saveDbRef.current = saveDb; }, [saveDb]);
+
+  const stopTestAlarm = useCallback(() => {
+    const id = testAlarm?.id;
+    void stopNativeAlarm();
+    if (id) {
+      void cancelNativeAlarm(id);
+      saveDbRef.current((d) => ({ ...d, alarms: d.alarms.filter((a) => a.id !== id) }));
+    }
+    setTestAlarm(null);
+  }, [testAlarm]);
+
+  // La alarma de prueba no debe quedar programada para siempre: se cancela y
+  // se elimina de la base local un minuto después de crearse.
+  useEffect(() => {
+    if (!testAlarm) return;
+    const id = testAlarm.id;
+    const timeout = setTimeout(() => {
+      void stopNativeAlarm();
+      void cancelNativeAlarm(id);
+      saveDbRef.current((d) => ({ ...d, alarms: d.alarms.filter((a) => a.id !== id) }));
+      setTestAlarm(null);
+    }, 60_000);
+    return () => clearTimeout(timeout);
+  }, [testAlarm]);
+
+  // En Android nativo, avisa si faltan permisos para la pantalla completa.
+  useEffect(() => {
+    if (!isNativeAlarmSupported()) return;
+    let cancelled = false;
+    void (async () => {
+      const status = await checkNativeAlarmPermissions();
+      if (!cancelled && status && (!status.notifications || !status.fullScreenIntent)) {
+        setPermissionWarning(
+          "Para que las alarmas interrumpan a pantalla completa, concede notificaciones y pantalla completa.",
+        );
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const toggleAlarm = useCallback((id: string) => {
     void requestAudio();
+    void requestNativeAlarmPermissions();
     const a = db.alarms.find((x) => x.id === id);
     const active = !a?.active;
     saveDb((d) => ({
@@ -99,11 +153,71 @@ export default function AlarmsPage() {
     showToast(active ? "Alarma activada" : "Alarma desactivada", "success");
   }, [db, saveDb, showToast]);
 
+  const testNativeAlarm = useCallback(async () => {
+    if (!isNativeAlarmSupported()) {
+      showToast("Las alarmas nativas solo están disponibles en Android.", "error");
+      return;
+    }
+    try {
+      await requestNativeAlarmPermissions();
+      const now = new Date();
+      const trigger = new Date(now.getTime() + 30 * 1000); // 30 segundos
+      const hh = String(trigger.getHours()).padStart(2, "0");
+      const mm = String(trigger.getMinutes()).padStart(2, "0");
+      const time = `${hh}:${mm}`;
+      const day = trigger.getDay(); // 0 = domingo … 6 = sábado
+      const id = `test_${Date.now()}`;
+      const result = await scheduleAlarm({
+        id,
+        name: "Prueba de alarma",
+        time,
+        days: [day],
+        sound: "classic",
+        volume: 0.8,
+        vibrate: true,
+        duration: 30,
+        repeatCount: 1,
+        snoozeInterval: 5,
+        triggerAt: trigger.getTime(),
+      });
+      // Guardar también en db para que aparezca en la lista de alarmas
+      saveDb((d) => ({
+        ...d,
+        alarms: [
+          {
+            id,
+            userId: user.id,
+            time,
+            days: [day],
+            active: true,
+            name: "Prueba de alarma",
+            sound: "classic",
+            volume: 0.8,
+            vibrate: true,
+            duration: 30,
+            repeatCount: 1,
+            snoozeInterval: 5,
+            nextTrigger: new Date(result.triggerAt).toISOString(),
+            createdAt: nowIso(),
+            updatedAt: nowIso(),
+          },
+          ...d.alarms,
+        ],
+      }));
+      setTestAlarm({ id, triggerAt: new Date(result.triggerAt).toISOString() });
+      showToast("Alarma de prueba programada en 30 segundos.", "success");
+    } catch (error) {
+      console.error("No se pudo programar la alarma de prueba.", error);
+      showToast("No se pudo programar la alarma de prueba.", "error");
+    }
+  }, [showToast, saveDb, user.id]);
+
   const handleSave = useCallback((data: {
     name: string; time: string; days: number[]; active: boolean; sound: AlarmSound;
     volume: number; vibrate: boolean; duration: number; repeatCount: number; snoozeInterval: 5 | 10 | 15;
   }) => {
     void requestAudio();
+    void requestNativeAlarmPermissions();
     const alarm: Alarm = {
       id: editId || generateId("alarm"), userId: user.id, time: data.time, days: data.days, active: data.active,
       name: data.name || "Alarma", sound: data.sound, volume: data.volume, vibrate: data.vibrate,
@@ -128,64 +242,115 @@ export default function AlarmsPage() {
     showToast("Alarma eliminada", "success");
   }, [saveDb, showToast]);
 
+  const dayLabels = (days: number[]) => days.map((d) => DAYS.find((x) => x.n === d)!.label).join(", ");
+  const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
   return (
-    <div className="page section max-w-3xl mx-auto px-4">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--color-text)]">Alarmas</h1>
-          <p className="text-[var(--color-text-secondary)]">Despierta a tiempo con tus alarmas personalizadas.</p>
-        </div>
-        <div className="flex items-center gap-2"><Button variant="ghost" size="sm" onClick={() => setOpen(true)}>+ Nueva alarma</Button></div>
-      </div>
+    <div className="page-wrap max-w-[880px] fade-in">
+      <PageHeader
+        eyebrow="Tiempo"
+        title="Alarmas"
+        subtitle="Despierta a tiempo con tus alarmas personalizadas."
+        actions={<>
+          {isNativeAlarmSupported() && (
+            <Button
+              variant="ghost"
+              onClick={testNativeAlarm}
+              disabled={!!testAlarm}
+            >
+              <Icon name="play" size={14} />
+              {testAlarm ? "Prueba programada" : "Probar alarma nativa (30s)"}
+            </Button>
+          )}
+          <Button onClick={() => setOpen(true)}><Icon name="plus" size={16} strokeWidth={2} />Nueva alarma</Button>
+        </>}
+      />
 
-      {toast && (<div className="mb-4 px-4 py-3 rounded-[var(--radius)] bg-[#43A581]/10 border border-[#43A581]/20 text-[#2E7D58] text-sm fade-in">{toast.message}</div>)}
+      <div className="space-y-3 mb-5 empty:hidden">
+        {toast && (<Notice tone={toast.type}>{toast.message}</Notice>)}
 
-      {/* Soonest alarm banner */}
-      {soonest && (
-        <Card className="mb-8 p-6 bg-[var(--color-accent)]/5 border border-[var(--color-accent)]/30 rounded-[var(--radius-lg)]">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-center sm:text-left">
-              <p className="text-xs text-[var(--color-text-secondary)] uppercase tracking-wider">Próxima alarma</p>
-              <p className="text-2xl sm:text-3xl font-bold text-[var(--color-text)]">{soonest.name}</p>
-              <p className="text-sm text-[var(--color-text-secondary)]">{soonest.time} • {soonest.days.map((d) => DAYS.find((x) => x.n === d)!.label).join(", ")}</p>
-            </div>
-            <div className="text-center sm:text-right">
-              <div className="text-3xl sm:text-4xl font-mono font-bold text-[var(--color-accent)]">{soonestTimeLeft}</div>
-              <p className="text-xs text-[var(--color-text-secondary)]">falta para sonar</p>
-            </div>
-          </div>
-        </Card>
-      )}
+        {permissionWarning && (
+          <Notice
+            tone="error"
+            action={<>
+              <Button variant="ghost" size="sm" onClick={() => void openNativeAlarmSettings()}>Abrir ajustes</Button>
+              <Button variant="quiet" size="sm" onClick={() => setPermissionWarning(null)}>Cerrar</Button>
+            </>}
+          >
+            {permissionWarning}
+          </Notice>
+        )}
 
-      <div className="space-y-3">
-        {alarms.length === 0 ? (
-          <EmptyState title="Sin alarmas" subtitle="Crea tu primera alarma para empezar el día a tiempo." icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" action={() => setOpen(true)} actionLabel="Crear alarma" />
-        ) : (
-          alarmsWithNext.map((a) => (
-            <Card key={a.id} className="p-4 flex items-center justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-lg font-bold text-[var(--color-text)] truncate">{a.name}</p>
-                  <Badge variant={a.active ? "success" : "neutral"} className="text-[10px] px-2 py-0.5">{a.active ? "Activa" : "Inactiva"}</Badge>
-                </div>
-                <div className="flex items-center gap-3 text-sm mt-1">
-                  <span className="font-mono text-[var(--color-text)]">{a.time}</span>
-                  <span className="text-[var(--color-text-secondary)]">{a.days.map((d) => DAYS.find((x) => x.n === d)!.label).join(", ")}</span>
-                  {a.nextTrigger && (<span className="text-[var(--color-text-muted)]">· siguiente {timeUntil(a.nextTrigger)}</span>)}
-                  <span className="text-[var(--color-text-secondary)]">🔊 {SOUNDS.find((s) => s.value === a.sound)?.label || a.sound}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch checked={a.active} onChange={() => toggleAlarm(a.id)} />
-                <div className="flex gap-1">
-                  <button onClick={(e) => { e.stopPropagation(); openEdit(a.id); }} className="w-7 h-7 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-accent)] transition-all flex items-center justify-center" title="Editar"><svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg></button>
-                  <button onClick={(e) => { e.stopPropagation(); deleteAlarm(a.id); }} className="w-7 h-7 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-alert)] transition-all flex items-center justify-center" title="Eliminar"><svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
-                </div>
-              </div>
-            </Card>
-          ))
+        {testAlarm && isNativeAlarmSupported() && (
+          <Notice
+            tone="info"
+            action={<Button variant="ghost" size="sm" onClick={stopTestAlarm}>Detener prueba</Button>}
+          >
+            Alarma de prueba programada{" "}
+            <span className="tabular text-[var(--color-text-muted)]">{new Date(testAlarm.triggerAt).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+          </Notice>
         )}
       </div>
+
+      {/* Próxima alarma */}
+      {soonest && (
+        <section className="card-hero px-6 py-7 sm:px-9 sm:py-8 mb-6">
+          <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[rgba(240,233,222,0.6)] inline-flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#D6A078]" />Próxima alarma</p>
+              <p className="font-display text-[56px] sm:text-[68px] leading-none font-[320] tracking-[-0.035em] tabular mt-4">{soonest.time}</p>
+              <p className="text-[15px] mt-3"><span className="font-medium">{soonest.name}</span> <span className="text-[rgba(240,233,222,0.6)]">· {dayLabels(soonest.days)}</span></p>
+            </div>
+            <div className="sm:text-right sm:pl-8 sm:border-l border-[rgba(240,233,222,0.12)]">
+              <p className="font-mono tabular text-[28px] sm:text-[32px] leading-none text-[#D6A078]">{soonestTimeLeft}</p>
+              <p className="text-[12px] text-[rgba(240,233,222,0.6)] mt-2">falta para sonar</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {alarms.length === 0 ? (
+        <div className="card">
+          <EmptyState title="Sin alarmas" subtitle="Crea tu primera alarma para empezar el día a tiempo." icon={ICONS.alarm} action={() => setOpen(true)} actionLabel="Crear alarma" />
+        </div>
+      ) : (
+        <ul className="card list-rows overflow-hidden">
+          {alarmsWithNext.map((a) => (
+            <li key={a.id} className="group row-item flex items-center gap-4 sm:gap-6 px-4 sm:px-6 py-5">
+              <div className={["flex-1 min-w-0 transition-opacity", a.active ? "" : "opacity-50"].join(" ")}>
+                <div className="flex items-baseline gap-3 sm:gap-4 flex-wrap">
+                  <p className="font-display text-[38px] sm:text-[44px] leading-none font-[350] tracking-[-0.03em] tabular text-[var(--color-text)]">{a.time}</p>
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-medium text-[var(--color-text)] truncate">{a.name}</p>
+                    <p className="text-[12px] text-[var(--color-text-muted)] inline-flex items-center gap-1.5"><Icon name="volume" size={12} />{SOUNDS.find((s) => s.value === a.sound)?.label || a.sound}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3.5">
+                  <div className="flex gap-1" aria-label={`Días: ${dayLabels(a.days)}`}>
+                    {WEEK_ORDER.map((n) => {
+                      const on = a.days.includes(n);
+                      return (
+                        <span key={n} className={["w-[26px] h-[22px] rounded-[6px] text-[10.5px] font-semibold inline-flex items-center justify-center", on ? "bg-[var(--color-accent)] text-[var(--color-on-accent)]" : "bg-[var(--color-surface-muted)] text-[var(--color-text-muted)]"].join(" ")}>
+                          {DAYS.find((x) => x.n === n)!.label.charAt(0)}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  {a.active && a.nextTrigger && (<span className="text-[12px] text-[var(--color-text-secondary)] inline-flex items-center gap-1.5 tabular"><Icon name="clock" size={12} />Siguiente en {timeUntil(a.nextTrigger)}</span>)}
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 sm:gap-3 shrink-0">
+                <Badge variant={a.active ? "success" : "neutral"} className="hidden sm:inline-flex">{a.active ? "Activa" : "Inactiva"}</Badge>
+                <Switch checked={a.active} onChange={() => toggleAlarm(a.id)} />
+                <div className="reveal-actions flex gap-0.5">
+                  <IconButton icon="edit" label="Editar" size="sm" onClick={(e) => { e.stopPropagation(); openEdit(a.id); }} />
+                  <IconButton icon="trash" label="Eliminar" size="sm" variant="danger" onClick={(e) => { e.stopPropagation(); deleteAlarm(a.id); }} />
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <AlarmFormModal open={open} onClose={closeModal} editId={editId} onSave={handleSave} />
 
@@ -231,45 +396,51 @@ function AlarmFormModal({ open, onClose, editId, onSave }: { open: boolean; onCl
   if (!open) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} className="max-h-[90vh] overflow-y-auto">
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex items-center justify-between mb-2"><h2 className="text-lg font-bold text-[var(--color-text)]">{editId ? "Editar alarma" : "Nueva alarma"}</h2></div>
+    <Dialog open={open} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="pr-10">
+          <p className="eyebrow mb-2.5">Alarma</p>
+          <h2 className="font-display text-[26px] font-[420] tracking-[-0.02em] leading-tight text-[var(--color-text)]">{editId ? "Editar alarma" : "Nueva alarma"}</h2>
+        </div>
+
+        <div className="card-muted p-5 flex flex-col items-center gap-2">
+          <Label className="mb-0">Hora</Label>
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required aria-label="Hora" className="bg-transparent text-center font-display text-[44px] sm:text-[52px] leading-none font-[350] tracking-[-0.03em] tabular text-[var(--color-text)] outline-none rounded-[10px] focus:bg-[var(--color-surface)] px-2" />
+        </div>
 
         <div><Label>Nombre de la alarma</Label><Input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></div>
-        <div><Label>Hora</Label><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required /></div>
 
-        <div><Label>Días de repetición</Label><div className="grid grid-cols-7 gap-2 mt-2">{DAYS.map((d) => {
+        <div><Label>Días de repetición</Label><div className="grid grid-cols-7 gap-1.5">{DAYS.map((d) => {
           const sel = days.includes(d.n);
-          return (<button key={d.n} type="button" onClick={() => toggleDay(d.n)} className={[
-            "w-9 h-9 rounded-[var(--radius-sm)] border text-xs font-medium transition-all flex items-center justify-center",
-            sel ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-white" : "border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]",
-          ].filter(Boolean).join(" ")} aria-pressed={sel}>{d.label}</button>);
+          return (<button key={d.n} type="button" onClick={() => toggleDay(d.n)} className="day-toggle" aria-pressed={sel}>{d.label}</button>);
         })}</div></div>
 
-        <div className="flex items-center gap-4"><Switch checked={active} onChange={setActive} /><span className="text-sm font-medium text-[var(--color-text)]">Alarma activada</span></div>
+        <div className="rounded-[12px] border border-[var(--color-border)] list-rows">
+          <div className="flex items-center justify-between gap-4 px-4 py-3"><span className="text-[13.5px] font-medium text-[var(--color-text)] inline-flex items-center gap-2.5"><Icon name="alarm" size={16} className="text-[var(--color-text-muted)]" />Alarma activada</span><Switch checked={active} onChange={setActive} /></div>
+          <div className="flex items-center justify-between gap-4 px-4 py-3"><span className="text-[13.5px] font-medium text-[var(--color-text)] inline-flex items-center gap-2.5"><Icon name="vibrate" size={16} className="text-[var(--color-text-muted)]" />Vibración</span><Switch checked={vibrate} onChange={setVibrate} /></div>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div><Label>Sonido</Label><Select value={sound} onChange={(value) => {
             const option = SOUNDS.find((item) => item.value === value);
             if (option) setSound(option.value);
           }} options={SOUNDS} /></div>
-          <div><Label>Volumen</Label><input type="range" min="0" max="1" step="0.1" value={volume} onChange={(e) => setVolume(parseFloat(e.target.value))} className="w-full accent-[var(--color-accent)] h-2 bg-[var(--color-border)] rounded-lg appearance-none cursor-pointer" /><span className="text-[10px] text-[var(--color-text-secondary)] block mt-1">{Math.round(volume * 100)}%</span></div>
+          <div>
+            <div className="flex items-center justify-between"><Label>Volumen</Label><span className="text-[11.5px] font-medium tabular text-[var(--color-text-secondary)] mb-2">{Math.round(volume * 100)}%</span></div>
+            <div className="h-[42px] flex items-center gap-3"><Icon name="volume" size={16} className="text-[var(--color-text-muted)]" /><input type="range" min="0" max="1" step="0.1" value={volume} onChange={(e) => setVolume(parseFloat(e.target.value))} className="range" style={{ background: `linear-gradient(to right, var(--color-accent) ${volume * 100}%, var(--color-border) ${volume * 100}%)` }} aria-label="Volumen" /></div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div><Label>Vibración</Label><Switch checked={vibrate} onChange={setVibrate} /></div>
+        <div className="grid grid-cols-2 gap-3">
           <div><Label>Duración (seg)</Label><Input type="number" value={String(duration)} onChange={(e) => setDuration(Number(e.target.value) || 30)} /></div>
           <div><Label>Veces a repetir</Label><Input type="number" value={String(repeatCount)} onChange={(e) => setRepeatCount(Number(e.target.value) || 1)} /></div>
         </div>
 
-        <div><Label>Intervalo de posposición</Label><div className="flex gap-2">{SNOOZE_MINUTES.map((m) => (
-          <button key={m} type="button" onClick={() => setSnoozeInterval(m)} className={[
-            "flex-1 py-2 rounded-[var(--radius-sm)] border text-xs font-medium transition-all",
-            snoozeInterval === m ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-white" : "border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]",
-          ].filter(Boolean).join(" ")}>{m} min</button>
-        ))}</div></div>
+        <div><Label>Intervalo de posposición</Label>
+          <Segmented fill value={String(snoozeInterval)} onChange={(v) => { const m = SNOOZE_MINUTES.find((x) => String(x) === v); if (m) setSnoozeInterval(m); }} options={SNOOZE_MINUTES.map((m) => ({ label: `${m} min`, value: String(m) }))} />
+        </div>
 
-        <div className="pt-4 border-t border-[var(--color-border)] flex justify-end gap-3">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-5 border-t border-[var(--color-divider)]">
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button variant="primary" type="submit">{editId ? "Guardar alarma" : "Crear alarma"}</Button>
         </div>
